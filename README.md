@@ -9,7 +9,7 @@ Para pagar com cartão, o link do Booking.com já vai com as datas e hóspedes p
 ## Como funciona
 
 - `template.html`: a página, com marcadores `{{...}}`.
-- `build.py`: gera o `index.html`. Busca as notícias da região (Google Notícias, só turismo e eventos)
+- `build.py`: gera o `index.html`. Busca as notícias da região (Google Notícias, só títulos com assunto de turismo e lazer)
   e monta galeria, região e vídeos a partir das listas no começo do arquivo.
 - `assets/`: CSS, JavaScript, fotos e logos já otimizados.
 - `dados/noticias.json`: últimas notícias salvas (usado se a busca falhar).
@@ -21,7 +21,7 @@ Para pagar com cartão, o link do Booking.com já vai com as datas e hóspedes p
 python build.py            # atualiza notícias e gera index.html
 python build.py --midia    # também refaz fotos e logos a partir dos originais (precisa de Pillow)
 python -m http.server 8080 # ver em http://localhost:8080
-python tests/test_build.py && node --test tests/reserva.test.mjs tests/gestao.test.mjs
+python tests/test_build.py && node --test tests/reserva.test.mjs tests/gestao.test.mjs tests/servidor.test.mjs
 ```
 
 Para trocar ou incluir uma foto: coloque o original na pasta de fotos editadas, adicione uma linha em `FOTOS`
@@ -42,7 +42,7 @@ Google "Hóspedes e Pagamentos".
 - `apps-script/Codigo.gs`: código que roda na planilha. Valida usuário e senha e só então lê ou grava.
   O usuário e a senha ficam nas Propriedades do script (`USUARIO` e `SENHA`), nunca neste repositório.
 - A página é pública, mas sem login ela não mostra nada: os dados só saem do Apps Script com sessão válida
-  (6 horas, bloqueio de 15 min após 5 erros).
+  (6 horas, bloqueio de 15 min após 5 erros no mesmo usuário). O servidor recusa reserva que bata com outra no mesmo quarto.
 - Instalável como aplicativo: `gestao/manifest.webmanifest`, `gestao/sw.js` e `gestao/icones/`. Ao adicionar
   `/gestao/` à tela inicial do celular, o ícone abre direto no painel. Botão "Adicionar à tela inicial". O login pode ser salvo no gerenciador de senhas do aparelho.
   Ao mudar `gestao.js`, `gestao.css` ou `regras.js`, troque o número `?v=` em `gestao/index.html` e nos `import` de `gestao.js`.

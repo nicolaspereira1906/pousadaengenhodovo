@@ -1,5 +1,5 @@
-import { URL_SCRIPT } from "./config.js?v=28";
-import { iso, deIso, br, brl, parseValor, mascaraValor, noites, estadiaEm, saidaEm, conflito, grade, agora, fmtCheckIn, fmtCheckOut, HORA_CHECKOUT, CAFES, rotuloCafe, rotuloCafeCamareira, cafeClasse, precisaLimpeza, RECEBIDOS, rotuloRecebido, recebidoClasse, rotuloPago, pagoClasse } from "./regras.js?v=28";
+import { URL_SCRIPT } from "./config.js?v=29";
+import { iso, deIso, br, brl, parseValor, mascaraValor, noites, estadiaEm, saidaEm, conflito, grade, fmtCheckIn, fmtCheckOut, HORA_CHECKOUT, CAFES, rotuloCafe, rotuloCafeCamareira, cafeClasse, precisaLimpeza, RECEBIDOS, rotuloRecebido, recebidoClasse, rotuloPago, pagoClasse, diaSelecionado, horaChegada } from "./regras.js?v=29";
 
 const QUARTOS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const PAGAMENTOS = ["PIX", "Dinheiro", "Cartão de débito", "Cartão de crédito"];
@@ -23,7 +23,7 @@ const s = {
   calAberto: false,
   aba: "quartos", // camareira: quartos | relatorio
   atualizadoEm: "",
-  hoje: "", hora: "", // data e hora do servidor, vêm junto com a lista
+  hoje: iso(hoje), hora: "", // data e hora do servidor, vêm junto com a lista (até lá, a data do aparelho)
   conf: null         // ação aguardando a segunda batida de confirmação ("limpar:3", "encerrar:3:2026-11-01")
 };
 
@@ -56,7 +56,14 @@ async function carregar() {
   // se o script do Google for antigo e não mandar "conta no café de hoje", quem já estava hospedado antes de hoje conta
   s.regs = r.registros.map((x) => (s.papel === "camareira" && x.situacao !== "limpeza" && x.cafeHoje === undefined
     ? { ...x, cafeHoje: x.cafe === "Com café" && !x.chegaHoje } : x));
+  const hojeAntes = s.hoje;
   s.hoje = r.hoje || iso(new Date()); s.hora = r.hora || "";
+  const sel = diaSelecionado(s.sel, hojeAntes, s.hoje);
+  if (sel !== s.sel) {
+    s.sel = sel;
+    const d = deIso(sel); s.vy = d.getFullYear(); s.vm = d.getMonth();
+    fecharModal(); // um formulário aberto ainda teria o check-in de ontem
+  }
   s.atualizadoEm = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   if (s.papel === "camareira") s.sel = r.hoje || iso(new Date()); // camareira só vê o dia de hoje
   aplicarPapel();
@@ -518,7 +525,7 @@ function atualizarForm() {
   const f = s.form;
   const temSaida = f.co !== "" && f.co > f.ci;
   const bCi = $("b-ci"), bCo = $("b-co");
-  bCi.innerHTML = `${esc(br(f.ci))}<small>hora do registro</small>`;
+  bCi.innerHTML = `${esc(br(f.ci))}<small>${f.ci === s.hoje ? "hora do registro" : `às ${HORA_CHECKOUT}`}</small>`;
   bCo.innerHTML = f.co ? `${esc(br(f.co))}<small>às ${HORA_CHECKOUT}</small>` : "Escolher data";
   bCo.classList.toggle("vazio", !temSaida);
   const n = $("m-noites");
@@ -538,7 +545,7 @@ function atualizarForm() {
 
 async function salvar() {
   const f = s.form;
-  const reg = { data: s.sel, quarto: s.quarto, hospedes: f.hosp, valor: parseValor(f.valor), pagamento: f.pag, cafe: f.cafe, recebido: f.recebido, checkIn: f.ci, checkInHora: agora(), checkOut: f.co };
+  const reg = { data: s.sel, quarto: s.quarto, hospedes: f.hosp, valor: parseValor(f.valor), pagamento: f.pag, cafe: f.cafe, recebido: f.recebido, checkIn: f.ci, checkInHora: horaChegada(f.ci, s.hoje), checkOut: f.co };
   s.salvando = true; atualizarForm();
   $("m-salvar").textContent = "Salvando na planilha...";
   try {

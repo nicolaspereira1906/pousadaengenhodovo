@@ -15,7 +15,7 @@
 const ABA = 'Registros';
 const FUSO = 'America/Sao_Paulo';
 const HORA_CHECKOUT = '12:00'; // check-out sempre ao meio-dia
-const VERSAO = 'v13-recebido';
+const VERSAO = 'v14-sem-reserva-dupla';
 // Café da manhã: check-in de 00:00 até este horário conta o café no MESMO dia (chegou cedo ou de madrugada).
 // Check-in depois disso (ex.: de 12:00 a 00:00) conta o quarto como ocupado no dia, mas o café só a partir do dia seguinte,
 // e continua até o check-out. Quem chegou em dias anteriores conta sempre.
@@ -52,7 +52,7 @@ function doPost(e) {
       let n = 0;
       for (let i = 1; i < valores.length; i++) {
         const l = valores[i];
-        if (Number(l[1]) !== Number(d.quarto)) continue;
+        if (Number(l[1]) !== Number(d.quarto) || !temDatas(l)) continue;
         const ci = Utilities.formatDate(new Date(l[5]), FUSO, 'yyyy-MM-dd');
         const co = Utilities.formatDate(new Date(l[6]), FUSO, 'yyyy-MM-dd');
         if (precisaLimpeza(String(l[8] || ''), ci, co, hoje, hora, String(l[9] || '') !== '')) { aba.getRange(i + 1, 9).setValue(carimbo); n++; }
@@ -64,9 +64,15 @@ function doPost(e) {
     if (papel !== 'admin') return saida({ ok: false, erro: 'Sem permissão para esta ação.' });
 
     if (d.acao === 'salvar') {
+      // a tela pode estar desatualizada (outro celular, reenvio): quem decide se o quarto está livre é o servidor
+      const ci = diaDe(paraData(d.checkIn, HORA_CHECKOUT)), co = diaDe(paraData(d.checkOut, HORA_CHECKOUT));
+      const bate = listar(aba).find((r) => r.quarto === Number(d.quarto) && ci < r.checkOut && r.checkIn < co);
+      if (bate) return saida({ ok: false, erro: 'Este quarto já está ocupado de ' + brasil(bate.checkIn) + ' até ' + brasil(bate.checkOut) + '. Atualize a tela.' });
+      // hora do relógio só vale para quem chega hoje; senão a hora digitada mudaria o café do dia da chegada
+      const horaChegada = ci === hoje ? d.checkInHora : HORA_CHECKOUT;
       aba.appendRow([
         soData(d.data), Number(d.quarto), Number(d.hospedes), Number(d.valor),
-        String(d.pagamento), paraData(d.checkIn, d.checkInHora), paraData(d.checkOut, HORA_CHECKOUT),
+        String(d.pagamento), paraData(d.checkIn, horaChegada), paraData(d.checkOut, HORA_CHECKOUT),
         d.cafe === 'Com café' ? 'Com café' : 'Sem café',
         'Pendente', // limpeza: vira "Limpo em ..." quando o quarto for marcado como limpo depois do check-out
         '', // J: Encerrada em (preenchida só se o admin encerrar antes do meio-dia)
@@ -86,7 +92,7 @@ function doPost(e) {
       const valores = aba.getDataRange().getValues();
       for (let i = valores.length - 1; i >= 1; i--) {
         const l = valores[i];
-        if (Number(l[1]) !== Number(d.quarto)) continue;
+        if (Number(l[1]) !== Number(d.quarto) || !temDatas(l)) continue;
         if (Utilities.formatDate(new Date(l[5]), FUSO, 'yyyy-MM-dd') !== d.checkIn) continue;
         aba.getRange(i + 1, 11).setValue(d.recebido === 'Sim' || d.recebido === true ? 'Sim' : 'Não');
         return saida({ ok: true });
@@ -99,7 +105,7 @@ function doPost(e) {
       const valores = aba.getDataRange().getValues();
       for (let i = valores.length - 1; i >= 1; i--) {
         const l = valores[i];
-        if (Number(l[1]) !== Number(d.quarto)) continue;
+        if (Number(l[1]) !== Number(d.quarto) || !temDatas(l)) continue;
         const ci = Utilities.formatDate(new Date(l[5]), FUSO, 'yyyy-MM-dd');
         const co = Utilities.formatDate(new Date(l[6]), FUSO, 'yyyy-MM-dd');
         if (d.checkIn && ci !== d.checkIn) continue; // a tela indica qual estadia (importa na troca de hóspede no mesmo dia)
@@ -121,6 +127,7 @@ function doPost(e) {
     if (d.acao === 'checkout') {
       const valores = aba.getDataRange().getValues();
       for (let i = valores.length - 1; i >= 1; i--) {
+        if (!temDatas(valores[i])) continue;
         const entrada = Utilities.formatDate(new Date(valores[i][5]), FUSO, 'yyyy-MM-dd');
         if (Number(valores[i][1]) === Number(d.quarto) && entrada === d.checkIn) {
           aba.getRange(i + 1, 7).setValue(paraData(d.checkOut, HORA_CHECKOUT)).setNumberFormat('dd/mm/yyyy hh:mm');
@@ -144,7 +151,9 @@ function doGet() {
 
 function entrar(d) {
   const cache = CacheService.getScriptCache();
-  if (Number(cache.get('erros') || 0) >= MAX_ERROS) {
+  // um contador por usuário: quem não sabe o nome de usuário não consegue bloquear o dono
+  const chaveErros = 'erros_' + String(d.usuario || '').slice(0, 100);
+  if (Number(cache.get(chaveErros) || 0) >= MAX_ERROS) {
     return saida({ ok: false, erro: 'Muitas tentativas. Aguarde 15 minutos.' });
   }
   const props = PropertiesService.getScriptProperties();
@@ -161,10 +170,10 @@ function entrar(d) {
   const papel = admin ? 'admin' : camareira ? 'camareira' : null;
   if (!papel) {
     Utilities.sleep(1500);
-    cache.put('erros', String(Number(cache.get('erros') || 0) + 1), BLOQUEIO_SEGUNDOS);
+    cache.put(chaveErros, String(Number(cache.get(chaveErros) || 0) + 1), BLOQUEIO_SEGUNDOS);
     return saida({ ok: false, erro: 'Usuário ou senha incorretos.' });
   }
-  cache.remove('erros');
+  cache.remove(chaveErros);
   const token = Utilities.getUuid() + Utilities.getUuid();
   cache.put('s_' + token, papel, SESSAO_SEGUNDOS);
   return saida({ ok: true, token: token, papel: papel });
@@ -186,13 +195,19 @@ function iguais(a, b) {
   return r === 0 ? 1 : 0;
 }
 
+// Linha digitada à mão sem check-in ou check-out válidos é ignorada, em vez de derrubar o painel inteiro
+function dataValida(v) { return v !== '' && !isNaN(new Date(v).getTime()); }
+function temDatas(l) { return dataValida(l[5]) && dataValida(l[6]); }
+function diaDe(data) { return Utilities.formatDate(data, FUSO, 'yyyy-MM-dd'); }
+function brasil(dia) { return dia.split('-').reverse().join('/'); }
+
 function lerLinhas(aba) {
-  return aba.getDataRange().getValues().slice(1).filter((l) => l[1] !== '');
+  return aba.getDataRange().getValues().slice(1).filter((l) => l[1] !== '' && temDatas(l));
 }
 
 function listar(aba) {
   return lerLinhas(aba).map((l) => ({
-    data: Utilities.formatDate(new Date(l[0]), FUSO, 'yyyy-MM-dd'),
+    data: dataValida(l[0]) ? diaDe(new Date(l[0])) : '',
     quarto: Number(l[1]),
     hospedes: Number(l[2]),
     valor: Number(l[3]),

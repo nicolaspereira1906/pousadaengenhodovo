@@ -152,13 +152,23 @@ VIDEOS = [
 FEEDS = ['"Monte Verde" Camanducaia', '"Monte Verde" MG turismo', "Camanducaia"]
 BLOQUEIO = re.compile(
     r"elei|vot[oa]|\bturno|candidat|prefeit[oa] eleit|bolsonaro|lula|morre|mort[oe]|tiro|políc|polic|crime|feminic|assassin|"
+    r"incênd|\bcorpo\b|dengue|surto|alaga|enchente|desab|desliza|doença|suspeit|"
     r"pres[oa]\b|prisão|esquartej|assalt|vítima|desaparec|balead|facad|estupr|agress|golpe|fraude|acidente|tráfico|droga|roubo|furto|homic|velório|licitaç|concurso|imóve|venda|santa bárbara",
+    re.IGNORECASE,
+)
+
+# O filtro principal é este: só entra título com assunto de turismo ou lazer. O bloqueio acima é a segunda barreira.
+TURISMO = re.compile(
+    r"festival|\bfestas?\b|\bnatal\b|papai noel|\beventos?\b|\bshows?\b|(?<!-)\bfeira\b|cultural|literári|gastron|fondue|"
+    r"turis|temporada|inverno|\bfrio\b|geada|previsão do tempo|trilha|passeio|atraç|atrativ|montanha|viage|viaja|viral|"
+    r"decoraç|feriado|artesanato|música|cantam",
     re.IGNORECASE,
 )
 
 
 def noticia_ok(titulo):
-    return bool(re.search(r"camanducaia|monte verde", titulo, re.I)) and not BLOQUEIO.search(titulo)
+    return bool(re.search(r"camanducaia|monte verde", titulo, re.I) and TURISMO.search(titulo)
+                and not BLOQUEIO.search(titulo))
 
 
 def buscar_noticias(limite=6):
@@ -190,7 +200,9 @@ def carregar_noticias():
             return noticias
     except Exception as e:  # sem internet: usa as últimas notícias salvas
         print(f"aviso: notícias não atualizadas ({e})", file=sys.stderr)
-    return json.loads(CACHE_NOTICIAS.read_text(encoding="utf-8")) if CACHE_NOTICIAS.exists() else []
+    # o que ficou salvo de antes também passa pelo filtro
+    salvas = json.loads(CACHE_NOTICIAS.read_text(encoding="utf-8")) if CACHE_NOTICIAS.exists() else []
+    return [n for n in salvas if noticia_ok(n["titulo"])]
 
 
 # ---------- mídia ----------

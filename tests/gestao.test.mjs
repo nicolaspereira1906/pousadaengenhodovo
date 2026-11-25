@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { iso, br, parseValor, mascaraValor, noites, estadiaEm, saidaEm, conflito, grade, agora, fmtCheckIn, fmtCheckOut, rotuloCafe, rotuloCafeCamareira, cafeClasse, precisaLimpeza, rotuloRecebido, rotuloPago, pagoClasse } from "../gestao/regras.js";
+import { iso, br, parseValor, mascaraValor, noites, estadiaEm, saidaEm, conflito, grade, agora, fmtCheckIn, fmtCheckOut, rotuloCafe, rotuloCafeCamareira, cafeClasse, precisaLimpeza, diaSelecionado, horaChegada, rotuloRecebido, rotuloPago, pagoClasse } from "../gestao/regras.js";
 
 const regs = [{ quarto: 3, checkIn: "2026-11-10", checkOut: "2026-11-13", hospedes: 2, valor: 900 }];
 
@@ -106,4 +106,16 @@ test("recebimento: admin vê Recebido/A receber, camareira vê só Pago/Não pag
   assert.equal(rotuloPago(undefined), "Pagamento a confirmar");
   assert.equal(pagoClasse("sim"), "ok");
   assert.equal(pagoClasse("nao"), "ambar");
+});
+
+test("virou o dia: quem estava em hoje passa para o novo hoje; quem escolheu outra data fica", () => {
+  assert.equal(diaSelecionado("2026-11-24", "2026-11-24", "2026-11-25"), "2026-11-25");
+  assert.equal(diaSelecionado("2026-12-10", "2026-11-24", "2026-11-25"), "2026-12-10");
+  assert.equal(diaSelecionado("2026-11-24", "2026-11-24", "2026-11-24"), "2026-11-24");
+});
+
+test("hora de chegada: a do relógio só quando o check-in é hoje", () => {
+  const d = new Date(2026, 10, 24, 8, 30);
+  assert.equal(horaChegada("2026-11-24", "2026-11-24", d), "08:30");
+  assert.equal(horaChegada("2026-12-01", "2026-11-24", d), "12:00");
 });

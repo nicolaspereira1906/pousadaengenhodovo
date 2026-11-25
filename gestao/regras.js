@@ -51,6 +51,10 @@ export function grade(ano, mes) {
 // Check-in: horário real do registro. Check-out: sempre meio-dia.
 export const HORA_CHECKOUT = "12:00";
 export const agora = (d = new Date()) => `${dois(d.getHours())}:${dois(d.getMinutes())}`;
+// Virou o dia com o app aberto: quem estava olhando "hoje" passa para o novo hoje; quem escolheu outra data continua nela
+export const diaSelecionado = (sel, hojeAntes, hojeNovo) => (sel === hojeAntes ? hojeNovo : sel);
+// A hora do relógio só vale para quem chega hoje; reserva para outro dia entra com 12:00 (senão mudaria o café da chegada)
+export const horaChegada = (checkIn, hoje, d = new Date()) => (checkIn === hoje ? agora(d) : HORA_CHECKOUT);
 export const fmtCheckIn = (r) => br(r.checkIn) + (r.checkInHora ? ` ${r.checkInHora}` : "");
 export const fmtCheckOut = (r) => `${br(r.checkOut)} ${HORA_CHECKOUT}`;
 
