@@ -15,7 +15,7 @@
 const ABA = 'Registros';
 const FUSO = 'America/Sao_Paulo';
 const HORA_CHECKOUT = '12:00'; // check-out sempre ao meio-dia
-const VERSAO = 'v14-sem-reserva-dupla';
+const VERSAO = 'v15-validacao';
 // Café da manhã: check-in de 00:00 até este horário conta o café no MESMO dia (chegou cedo ou de madrugada).
 // Check-in depois disso (ex.: de 12:00 a 00:00) conta o quarto como ocupado no dia, mas o café só a partir do dia seguinte,
 // e continua até o check-out. Quem chegou em dias anteriores conta sempre.
@@ -23,10 +23,11 @@ const HORA_LIMITE_CAFE = '09:00';
 const SESSAO_SEGUNDOS = 6 * 60 * 60; // 6 horas (máximo do CacheService)
 const MAX_ERROS = 5;                 // erros de login antes de bloquear
 const BLOQUEIO_SEGUNDOS = 15 * 60;
+const QUARTOS = 9;
+const PAGAMENTOS = ['PIX', 'Dinheiro', 'Cartão de débito', 'Cartão de crédito']; // a mesma lista de gestao/gestao.js
+const OCUPADA = 'A planilha está ocupada. Tente de novo em alguns segundos.';
 
 function doPost(e) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
   try {
     const d = JSON.parse(e.postData.contents);
 
@@ -34,6 +35,28 @@ function doPost(e) {
 
     const papel = papelDaSessao(d.token);
     if (!papel) return saida({ ok: false, erro: 'sessao' });
+    // sair: a sessão deixa de valer no servidor, não só no aparelho
+    if (d.acao === 'sair') { CacheService.getScriptCache().remove('s_' + d.token); return saida({ ok: true }); }
+    if (d.acao === 'listar') return atender(d, papel);
+    return comTrava(() => atender(d, papel)); // quem grava entra em fila; quem só lê, não
+  } catch (err) {
+    return saida({ ok: false, erro: String(err) });
+  }
+}
+
+function comTrava(acao) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return saida({ ok: false, erro: OCUPADA });
+  try {
+    const resposta = acao();
+    SpreadsheetApp.flush(); // grava antes de soltar a trava, para o próximo da fila enxergar
+    return resposta;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function atender(d, papel) {
     const aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA);
     const agora = new Date();
     const hoje = Utilities.formatDate(agora, FUSO, 'yyyy-MM-dd');
@@ -64,6 +87,8 @@ function doPost(e) {
     if (papel !== 'admin') return saida({ ok: false, erro: 'Sem permissão para esta ação.' });
 
     if (d.acao === 'salvar') {
+      const invalido = problemaNaReserva(d);
+      if (invalido) return saida({ ok: false, erro: invalido });
       // a tela pode estar desatualizada (outro celular, reenvio): quem decide se o quarto está livre é o servidor
       const ci = diaDe(paraData(d.checkIn, HORA_CHECKOUT)), co = diaDe(paraData(d.checkOut, HORA_CHECKOUT));
       const bate = listar(aba).find((r) => r.quarto === Number(d.quarto) && ci < r.checkOut && r.checkIn < co);
@@ -124,25 +149,7 @@ function doPost(e) {
       return saida({ ok: false, erro: 'Não há estadia ativa neste quarto para encerrar.' });
     }
 
-    if (d.acao === 'checkout') {
-      const valores = aba.getDataRange().getValues();
-      for (let i = valores.length - 1; i >= 1; i--) {
-        if (!temDatas(valores[i])) continue;
-        const entrada = Utilities.formatDate(new Date(valores[i][5]), FUSO, 'yyyy-MM-dd');
-        if (Number(valores[i][1]) === Number(d.quarto) && entrada === d.checkIn) {
-          aba.getRange(i + 1, 7).setValue(paraData(d.checkOut, HORA_CHECKOUT)).setNumberFormat('dd/mm/yyyy hh:mm');
-          return saida({ ok: true });
-        }
-      }
-      return saida({ ok: false, erro: 'Estadia não encontrada' });
-    }
-
     return saida({ ok: false, erro: 'Ação desconhecida' });
-  } catch (err) {
-    return saida({ ok: false, erro: String(err) });
-  } finally {
-    lock.releaseLock();
-  }
 }
 
 function doGet() {
@@ -150,6 +157,13 @@ function doGet() {
 }
 
 function entrar(d) {
+  let errou = false;
+  const resposta = comTrava(() => conferirLogin(d, () => { errou = true; })); // contagem de erros sem corrida
+  if (errou) Utilities.sleep(1500); // a espera fica fora da trava, para não segurar os outros
+  return resposta;
+}
+
+function conferirLogin(d, marcarErro) {
   const cache = CacheService.getScriptCache();
   // um contador por usuário: quem não sabe o nome de usuário não consegue bloquear o dono
   const chaveErros = 'erros_' + String(d.usuario || '').slice(0, 100);
@@ -169,7 +183,7 @@ function entrar(d) {
   }
   const papel = admin ? 'admin' : camareira ? 'camareira' : null;
   if (!papel) {
-    Utilities.sleep(1500);
+    marcarErro();
     cache.put(chaveErros, String(Number(cache.get(chaveErros) || 0) + 1), BLOQUEIO_SEGUNDOS);
     return saida({ ok: false, erro: 'Usuário ou senha incorretos.' });
   }
@@ -193,6 +207,25 @@ function iguais(a, b) {
   let r = a.length === b.length ? 0 : 1;
   for (let i = 0; i < Math.max(a.length, b.length); i++) r |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return r === 0 ? 1 : 0;
+}
+
+// Data no formato aaaa-mm-dd que existe de verdade (31/02 não passa)
+function diaExiste(txt) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(txt))) return false;
+  const data = paraData(txt, HORA_CHECKOUT);
+  return !isNaN(data.getTime()) && diaDe(data) === String(txt);
+}
+
+// Confere o que veio da tela antes de gravar; devolve o motivo da recusa ou ''
+function problemaNaReserva(d) {
+  const quarto = Number(d.quarto), hospedes = Number(d.hospedes), valor = Number(d.valor);
+  if (!(Number.isInteger(quarto) && quarto >= 1 && quarto <= QUARTOS)) return 'Quarto inválido.';
+  if (!(Number.isInteger(hospedes) && hospedes >= 1 && hospedes <= 99)) return 'Quantidade de hóspedes inválida.';
+  if (!(isFinite(valor) && valor > 0)) return 'Valor inválido.';
+  if (PAGAMENTOS.indexOf(d.pagamento) < 0) return 'Forma de pagamento inválida.';
+  if (![d.data, d.checkIn, d.checkOut].every(diaExiste)) return 'Data inválida.';
+  if (!(d.checkIn < d.checkOut)) return 'O check-out precisa ser depois do check-in.';
+  return '';
 }
 
 // Linha digitada à mão sem check-in ou check-out válidos é ignorada, em vez de derrubar o painel inteiro

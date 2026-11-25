@@ -1,5 +1,5 @@
-import { URL_SCRIPT } from "./config.js?v=29";
-import { iso, deIso, br, brl, parseValor, mascaraValor, noites, estadiaEm, saidaEm, conflito, grade, fmtCheckIn, fmtCheckOut, HORA_CHECKOUT, CAFES, rotuloCafe, rotuloCafeCamareira, cafeClasse, precisaLimpeza, RECEBIDOS, rotuloRecebido, recebidoClasse, rotuloPago, pagoClasse, diaSelecionado, horaChegada } from "./regras.js?v=29";
+import { URL_SCRIPT } from "./config.js?v=30";
+import { iso, deIso, br, brl, parseValor, mascaraValor, noites, estadiaEm, saidaEm, conflito, grade, fmtCheckIn, fmtCheckOut, HORA_CHECKOUT, CAFES, rotuloCafe, cafeClasse, precisaLimpeza, RECEBIDOS, rotuloRecebido, recebidoClasse, rotuloPago, pagoClasse, diaSelecionado, horaChegada } from "./regras.js?v=30";
 
 const QUARTOS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const PAGAMENTOS = ["PIX", "Dinheiro", "Cartão de débito", "Cartão de crédito"];
@@ -102,6 +102,8 @@ function mostrarApp() {
   $("tela-app").hidden = false;
 }
 function sair() {
+  // encerra a sessão também no servidor; se a internet falhar, ela expira sozinha em 6 horas
+  if (s.token) fetch(URL_SCRIPT, { method: "POST", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ acao: "sair", token: s.token }) }).catch(() => {});
   s.token = ""; s.regs = []; s.papel = "admin"; s.aba = "quartos";
   clearInterval(tAtualiza);
   localStorage.removeItem(CHAVE_PAPEL);

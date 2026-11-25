@@ -3,7 +3,8 @@ import { MESES, noites, plural, textoHospedes, linkWhatsApp, linkBooking } from 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const WHATSAPP = "5535988773223";
+// o número vem do link que o build.py escreve na página: um lugar só para trocar
+const WHATSAPP = $("#btn-alugar").href.match(/wa\.me\/(\d+)/)[1];
 const BOOKING = $("#btn-booking").href.split("?")[0];
 
 function registrar(evento) {
@@ -195,16 +196,16 @@ let visiveis = [];
 let atual = 0;
 function mostrarFoto(i) {
   atual = (i + visiveis.length) % visiveis.length;
-  const btn = $("button", visiveis[atual]);
+  const btn = $("button[data-full]", visiveis[atual]);
   $("#lb-img").src = btn.dataset.full;
   $("#lb-img").alt = $("img", btn).alt;
-  $("#lb-legenda").textContent = $("figcaption", visiveis[atual]).textContent;
+  $("#lb-legenda").textContent = $("figcaption, h3", visiveis[atual]).textContent;
 }
 document.addEventListener("click", (ev) => {
   const btn = ev.target.closest("button[data-full]");
   if (!btn) return;
   visiveis = [...btn.closest(".trilho").children].filter((f) => !f.hidden);
-  mostrarFoto(visiveis.indexOf(btn.parentElement));
+  mostrarFoto(visiveis.findIndex((f) => f.contains(btn)));
   lb.showModal();
 });
 $(".lb-fechar").addEventListener("click", () => lb.close());
@@ -276,6 +277,7 @@ if (mapa) mapa.scrollLeft = (mapa.scrollWidth - mapa.clientWidth) * 0.3;
 
 // ---------- slides: arrastar, setas, contador e troca automática ----------
 const semMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const telaLarga = matchMedia("(min-width: 761px)");
 function iniciarCarrossel(c) {
   const trilho = $(".trilho", c);
   const cont = $(".c-cont", c);
@@ -284,24 +286,31 @@ function iniciarCarrossel(c) {
   let indice = 0;
   let timer = null;
   const parar = () => { clearInterval(timer); timer = null; };
-  const ir = (i) => {
-    const lista = itens();
-    indice = (i + lista.length) % lista.length;
-    const el = lista[indice];
-    trilho.scrollTo({ left: el.offsetLeft - (trilho.clientWidth - el.clientWidth) / 2, behavior: semMovimento ? "auto" : "smooth" });
-  };
+  let escolhido = null; // item pedido pelas setas; vale até a pessoa rolar com o dedo ou o mouse
   const marcar = () => {
     const lista = itens();
-    const meio = trilho.scrollLeft + trilho.clientWidth / 2;
-    let melhor = 0;
-    let dist = Infinity;
-    lista.forEach((el, i) => {
-      const d = Math.abs(el.offsetLeft + el.clientWidth / 2 - meio);
-      if (d < dist) { dist = d; melhor = i; }
-    });
-    indice = melhor;
-    lista.forEach((el, i) => el.classList.toggle("ativo", i === melhor));
-    cont.textContent = `${melhor + 1} / ${lista.length}`;
+    if (escolhido !== null) indice = escolhido;
+    else {
+      // celular: vale o item do meio. Computador (vários visíveis): o foco anda da esquerda (início) até a direita
+      // (fim), para o primeiro e o último também ficarem em destaque
+      const max = trilho.scrollWidth - trilho.clientWidth;
+      const fracao = !telaLarga.matches ? 0.5 : max > 0 ? trilho.scrollLeft / max : 0;
+      const foco = trilho.scrollLeft + trilho.clientWidth * fracao;
+      let dist = Infinity;
+      lista.forEach((el, i) => {
+        const d = Math.abs(el.offsetLeft + el.clientWidth / 2 - foco);
+        if (d < dist) { dist = d; indice = i; }
+      });
+    }
+    lista.forEach((el, i) => el.classList.toggle("ativo", i === indice));
+    cont.textContent = `${indice + 1} / ${lista.length}`;
+  };
+  const ir = (i) => {
+    const lista = itens();
+    escolhido = (i + lista.length) % lista.length;
+    const el = lista[escolhido];
+    trilho.scrollTo({ left: el.offsetLeft - (trilho.clientWidth - el.clientWidth) / 2, behavior: semMovimento ? "auto" : "smooth" });
+    marcar();
   };
   let pedido = 0;
   trilho.addEventListener("scroll", () => { cancelAnimationFrame(pedido); pedido = requestAnimationFrame(marcar); }, { passive: true });
@@ -309,14 +318,25 @@ function iniciarCarrossel(c) {
   $(".c-prox", c).addEventListener("click", () => { parar(); ir(indice + 1); });
   // quem mexe no slide assume o controle: a troca automática para de vez
   let mexeu = false;
-  for (const ev of ["pointerdown", "wheel", "keydown"]) trilho.addEventListener(ev, () => { mexeu = true; parar(); }, { passive: true });
+  for (const ev of ["pointerdown", "wheel", "keydown"]) trilho.addEventListener(ev, () => { mexeu = true; escolhido = null; parar(); }, { passive: true });
   if (c.hasAttribute("data-auto") && !semMovimento) {
     new IntersectionObserver(([e]) => {
       if (e.isIntersecting && !mexeu && !timer) timer = setInterval(() => ir(indice + 1), 4500);
       if (!e.isIntersecting) parar();
     }, { threshold: 0.5 }).observe(c);
   }
-  c.atualizar = () => { trilho.scrollTo({ left: 0 }); marcar(); };
+  c.atualizar = () => { escolhido = null; trilho.scrollTo({ left: 0 }); marcar(); };
   marcar();
 }
 $$(".carrossel").forEach(iniciarCarrossel);
+
+// ---------- topo: as outras fotos só baixam depois que a página já abriu ----------
+const carregarTopo = () => {
+  for (const img of $$(".hero-fundo img[data-src]")) {
+    img.srcset = img.dataset.srcset;
+    img.src = img.dataset.src;
+    img.removeAttribute("data-src");
+  }
+};
+if (document.readyState === "complete") carregarTopo();
+else addEventListener("load", carregarTopo);

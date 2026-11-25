@@ -28,7 +28,8 @@ LOGO_ORIGINAL = PASTA_POUSADA / "LOGO ATUALIZADO.png"
 REGIAO_ORIGINAIS = RAIZ / "fontes" / "regiao"
 
 SITE = "https://www.pousadaengenhodovo.com.br"
-WHATSAPP = "5535988773223"
+WHATSAPP = "5535988773223"  # único lugar do número no site (llms.txt e privacidade: o teste confere)
+TELEFONE = f"({WHATSAPP[2:4]}) {WHATSAPP[4:9]}-{WHATSAPP[9:]}"
 ENDERECO = "Rua Artur Silva Bernardes, 14, Centro, Camanducaia - MG"
 BOOKING = "https://www.booking.com/hotel/br/hostel-engenho-do-vo-camanducaia.pt-br.html"
 
@@ -250,7 +251,9 @@ def gerar_midia():
     pasta = ASSETS / "antigas"
     pasta.mkdir(exist_ok=True)
     for arq, nome, _, pb in ANTIGAS:
-        salvar(restaurar(Image.open(RAIZ / "fontes" / "antigas" / arq), pb), pasta / f"{nome}.webp", 1000, 80)
+        foto = restaurar(Image.open(RAIZ / "fontes" / "antigas" / arq), pb)
+        salvar(foto, pasta / f"{nome}.webp", 1000, 80)
+        salvar(foto, pasta / f"{nome}-p.webp", 560, 68)
         print("antiga", nome)
 
     pasta = ASSETS / "turmas"
@@ -258,11 +261,14 @@ def gerar_midia():
     for arq, nome, _ in TURMAS:
         im = ImageOps.exif_transpose(Image.open(RAIZ / "fontes" / "google" / arq)).convert("RGB")
         salvar(ImageOps.fit(im, (900, 1125)), pasta / f"{nome}.webp", 900)
+        salvar(ImageOps.fit(im, (480, 600)), pasta / f"{nome}-p.webp", 480, 68)
 
     pasta = ASSETS / "regiao"
     pasta.mkdir(exist_ok=True)
     for arq, nome, *_ in REGIAO:
-        salvar(Image.open(REGIAO_ORIGINAIS / arq).convert("RGB"), pasta / f"{nome}.webp", 1000)
+        foto = Image.open(REGIAO_ORIGINAIS / arq).convert("RGB")
+        salvar(foto, pasta / f"{nome}.webp", 1000)
+        salvar(ImageOps.fit(foto, (600, 400)), pasta / f"{nome}-p.webp", 600, 70)
 
     # Logo: fundo creme vira transparência, em duas cores (escuro e claro)
     pasta = ASSETS / "logo"
@@ -314,16 +320,24 @@ def html_galeria():
     return "\n".join(partes)
 
 
+# no celular a foto do topo fica escurecida atrás do texto: a de 800 px basta
+TAMANHO_TOPO = "(max-width: 760px) 50vw, 100vw"
+
+
 def html_hero():
-    return "\n".join(
-        f'<img src="assets/fotos/{n}-1600.webp" srcset="assets/fotos/{n}-800.webp 800w, assets/fotos/{n}-1600.webp 1600w" '
-        f'sizes="100vw" alt="" {"fetchpriority=high" if i == 0 else "loading=lazy"}>'
-        for i, n in enumerate(FOTOS_HERO))
+    partes = []
+    for i, n in enumerate(FOTOS_HERO):
+        # a primeira baixa de cara; as outras ficam em data-* até a página abrir (ver app.js)
+        d = "" if i == 0 else "data-"
+        partes.append(f'<img {d}src="assets/fotos/{n}-1600.webp" {d}srcset="assets/fotos/{n}-800.webp 800w, assets/fotos/{n}-1600.webp 1600w" '
+                      f'sizes="{TAMANHO_TOPO}" alt="" {"fetchpriority=high" if i == 0 else ""}>')
+    return "\n".join(partes)
 
 
 def html_regiao():
     return "\n".join(
-        f'<article class="lugar reveal"><img src="assets/regiao/{nome}.webp" alt="{e(titulo)}" loading="lazy" decoding="async">'
+        f'<article class="lugar reveal"><button type="button" data-full="assets/regiao/{nome}.webp" aria-label="Ampliar: {e(titulo)}">'
+        f'<img src="assets/regiao/{nome}-p.webp" alt="{e(titulo)}" loading="lazy" decoding="async" width="600" height="400"></button>'
         f'<div><h3>{e(titulo)}</h3><p>{e(texto)}</p>'
         f'<small>Foto: <a href="{e(pag)}" target="_blank" rel="noopener">{e(cred)}</a>, {e(lic)}</small></div></article>'
         for _, nome, titulo, texto, cred, lic, pag in REGIAO)
@@ -374,7 +388,8 @@ def html_notas():
 def html_avaliacoes():
     return "\n".join(
         f'<figure class="avaliacao reveal"><blockquote>{e(texto)}</blockquote>'
-        f'<figcaption>{e(nome)} <span class="fonte fonte-{fonte.lower()}">{fonte}</span>'
+        f'<figcaption>{e(nome)} <a class="fonte fonte-{fonte.lower()}" href="{e(NOTAS[fonte.lower()]["link"])}" '
+        f'target="_blank" rel="noopener">Ver no {fonte}</a>'
         + (f'<span class="estrelinhas" aria-label="{n} de 5 estrelas">{"★" * n}{"☆" * (5 - n)}</span>' if n else "")
         + '</figcaption></figure>'
         for fonte, nome, n, texto in AVALIACOES)
@@ -402,15 +417,16 @@ def html_resumo_notas():
 def html_antigas():
     return "\n".join(
         f'<figure class="foto antiga"><button type="button" data-full="assets/antigas/{nome}.webp" aria-label="Ampliar: {e(legenda)}">'
-        f'<img src="assets/antigas/{nome}.webp" alt="{e(legenda)}" loading="lazy" decoding="async" width="1000" height="1000">'
+        f'<img src="assets/antigas/{nome}-p.webp" alt="{e(legenda)}" loading="lazy" decoding="async" width="560" height="560">'
         f'</button><figcaption>{e(legenda)}</figcaption></figure>'
         for _, nome, legenda, _ in ANTIGAS)
 
 
 def html_turmas():
     return "\n".join(
-        f'<figure class="turma reveal"><img src="assets/turmas/{nome}.webp" alt="{e(legenda)}" loading="lazy" '
-        f'decoding="async" width="900" height="1125"><figcaption>{e(legenda)}</figcaption></figure>'
+        f'<figure class="turma reveal"><button type="button" data-full="assets/turmas/{nome}.webp" aria-label="Ampliar: {e(legenda)}">'
+        f'<img src="assets/turmas/{nome}-p.webp" alt="{e(legenda)}" loading="lazy" decoding="async" width="480" height="600">'
+        f'</button><figcaption>{e(legenda)}</figcaption></figure>'
         for _, nome, legenda in TURMAS)
 
 
@@ -423,12 +439,12 @@ def jsonld():
     fotos = [f"{SITE}/assets/fotos/{n}-1600.webp" for _, n, *_ in FOTOS[:8]]
     mapa = "https://www.google.com/maps?cid=5705025642227360171"
     pousada = {
-        "@context": "https://schema.org", "@type": "Hostel", "@id": f"{SITE}/#pousada",
+        "@context": "https://schema.org", "@type": "BedAndBreakfast", "@id": f"{SITE}/#pousada",
         "name": "Pousada Engenho do Vô", "url": f"{SITE}/", "image": [f"{SITE}/assets/og.jpg", *fotos],
         "logo": f"{SITE}/assets/logo/apple-touch-icon.png",
         "description": "Pousada no centro de Camanducaia (MG), na entrada da cidade e a 29 km de Monte Verde. "
                        "Suítes e quartos com banheiro compartilhado para casal, família, grupos e romarias.",
-        "telephone": "+55 35 98877-3223", "checkinTime": "12:00", "checkoutTime": "12:00", "petsAllowed": False,
+        "telephone": f"+55 {WHATSAPP[2:4]} {WHATSAPP[4:9]}-{WHATSAPP[9:]}", "checkinTime": "12:00", "checkoutTime": "12:00", "petsAllowed": False,
         "address": {"@type": "PostalAddress", "streetAddress": "Rua Artur Silva Bernardes, 14", "addressLocality": "Camanducaia",
                     "addressRegion": "MG", "postalCode": "37650-000", "addressCountry": "BR"},
         "geo": {"@type": "GeoCoordinates", "latitude": -22.7557, "longitude": -46.1484},
@@ -477,6 +493,7 @@ def gerar_html(noticias):
         "VIDEOS": html_videos(),
         "NOTICIAS": html_noticias(noticias),
         "WHATSAPP": WHATSAPP,
+        "TELEFONE": TELEFONE,
         "BOOKING": BOOKING,
         "ENDERECO": e(ENDERECO),
         "ENDERECO_URL": e(urllib.parse.quote(ENDERECO)),

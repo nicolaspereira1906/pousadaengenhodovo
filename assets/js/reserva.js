@@ -23,7 +23,7 @@ export function textoHospedes({ adultos, criancas }) {
 
 export function mensagem({ entrada, saida, adultos, criancas }) {
   return [
-    // "Quero fazer uma reserva!" é o texto que o gatilho de conversão do Tag Manager procura no link
+    // A conversão de reserva é contada pelo evento "whatsapp_reserva" (app.js), não por este texto (ver tests/site.test.mjs)
     "Olá! Quero fazer uma reserva!",
     "",
     `Entrada: ${dataCurta(entrada)}`,

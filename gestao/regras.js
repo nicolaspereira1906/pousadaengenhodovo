@@ -62,8 +62,6 @@ export const fmtCheckOut = (r) => `${br(r.checkOut)} ${HORA_CHECKOUT}`;
 export const CAFES = ["Com café", "Sem café"];
 export const rotuloCafe = (c) => (CAFES.includes(c) ? c : "Café não informado");
 
-// Para a camareira: "não informado" soa como erro; o que ela precisa é confirmar com a recepção
-export const rotuloCafeCamareira = (c) => (CAFES.includes(c) ? c : "Café a confirmar");
 export const cafeClasse = (c) => (c === "Com café" ? "com" : c === "Sem café" ? "sem" : "nd");
 
 // Quarto pronto para limpeza: locação com limpeza "Pendente" cujo check-out já passou (dias anteriores, ou hoje a partir

@@ -21,13 +21,16 @@ Para pagar com cartão, o link do Booking.com já vai com as datas e hóspedes p
 python build.py            # atualiza notícias e gera index.html
 python build.py --midia    # também refaz fotos e logos a partir dos originais (precisa de Pillow)
 python -m http.server 8080 # ver em http://localhost:8080
-python tests/test_build.py && node --test tests/reserva.test.mjs tests/gestao.test.mjs tests/servidor.test.mjs
+python tests/test_build.py && node --test tests/*.test.mjs
 ```
 
 Para trocar ou incluir uma foto: coloque o original na pasta de fotos editadas, adicione uma linha em `FOTOS`
 no `build.py` e rode `python build.py --midia`.
 
-O GitHub Actions (`.github/workflows/noticias.yml`) atualiza as notícias toda segunda-feira.
+O GitHub Actions (`.github/workflows/noticias.yml`) atualiza as notícias toda segunda-feira, e o `testes.yml` roda os testes a cada envio
+(avisa a falha, mas não impede o GitHub Pages de publicar).
+
+O número do WhatsApp muda no `build.py` (`WHATSAPP`) e também no `llms.txt` e na `politica-de-privacidade.html`; o teste acusa se ficar diferente.
 
 Fotos da região: Wikimedia Commons, com autor e licença no próprio site.
 

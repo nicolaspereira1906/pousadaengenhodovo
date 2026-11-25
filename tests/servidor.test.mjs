@@ -15,25 +15,27 @@ function formatDate(d, fuso, f) {
 
 function servidor() {
   const cache = new Map(), linhas = [["cabeçalho"]];
+  const trava = { ocupada: false, presa: false, dormiuTravado: [] };
+  const pegar = () => (trava.ocupada ? false : (trava.presa = true));
   const aba = {
     getDataRange: () => ({ getValues: () => linhas }), appendRow: (l) => linhas.push(l), getLastRow: () => linhas.length,
     getRange: (i, c) => ({ setValue(v) { linhas[i - 1][c - 1] = v; return this; }, setNumberFormat() { return this; } })
   };
   const props = { USUARIO: "dono", SENHA: "certa", USUARIO_CAMAREIRA: "cam", SENHA_CAMAREIRA: "outra" };
   const ctx = {
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    Utilities: { formatDate, sleep() {}, getUuid: () => Math.random().toString(36).slice(2),
+    LockService: { getScriptLock: () => ({ tryLock: pegar, waitLock() { if (!pegar()) throw new Error("Lock timeout"); }, releaseLock() { trava.presa = false; } }) },
+    Utilities: { formatDate, sleep() { trava.dormiuTravado.push(trava.presa); }, getUuid: () => Math.random().toString(36).slice(2),
       parseDate: (s) => new Date(s.replace(" ", "T") + (s.length > 10 ? ":00" : "T00:00:00") + "-03:00") },
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k), put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] }) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => aba }) },
+    SpreadsheetApp: { flush() {}, getActiveSpreadsheet: () => ({ getSheetByName: () => aba }) },
     ContentService: { createTextOutput: (t) => ({ setMimeType: () => JSON.parse(t) }), MimeType: {} }
   };
   vm.createContext(ctx);
   vm.runInContext(codigo, ctx);
   const post = (o) => ctx.doPost({ postData: { contents: JSON.stringify(o) } });
   const login = (usuario, senha) => post({ acao: "login", usuario, senha });
-  return { ctx, post, login, linhas, token: login("dono", "certa").token };
+  return { ctx, post, login, linhas, trava, token: login("dono", "certa").token };
 }
 
 const reserva = (token, mais = {}) => ({ token, acao: "salvar", data: "2030-01-10", quarto: 3, hospedes: 2, valor: 300, pagamento: "PIX",
@@ -88,4 +90,52 @@ test("check-in de hoje mantém a hora do registro", () => {
   const hoje = formatDate(new Date(), "America/Sao_Paulo", "yyyy-MM-dd");
   s.post(reserva(s.token, { checkIn: hoje, checkOut: "2099-01-01", checkInHora: "08:30" }));
   assert.equal(s.post({ acao: "listar", token: s.token }).registros[0].checkInHora, "08:30");
+});
+
+test("recusa dados inválidos sem gravar nada", () => {
+  const s = servidor();
+  const ruins = {
+    "quarto 99": { quarto: 99 }, "quarto 0": { quarto: 0 }, "sem hóspedes": { hospedes: 0 }, "meio hóspede": { hospedes: 1.5 },
+    "valor texto": { valor: "abc" }, "valor zero": { valor: 0 }, "valor negativo": { valor: -5 },
+    "pagamento fora da lista": { pagamento: "=HYPERLINK(1)" }, "saída antes da entrada": { checkIn: "2030-02-05", checkOut: "2030-02-01" },
+    "saída no mesmo dia": { checkOut: "2030-01-10" }, "data inexistente": { checkOut: "2030-02-31" }, "data vazia": { checkIn: "" },
+    "data do lançamento ruim": { data: "ontem" }
+  };
+  for (const [nome, mais] of Object.entries(ruins)) assert.equal(s.post(reserva(s.token, mais)).ok, false, nome);
+  assert.equal(s.linhas.length, 1);
+});
+
+test("o servidor aceita exatamente as formas de pagamento da tela", () => {
+  const tela = readFileSync(new URL("../gestao/gestao.js", import.meta.url), "utf8").match(/const PAGAMENTOS = (\[.*?\]);/)[1];
+  const s = servidor();
+  JSON.parse(tela).forEach((p, i) => assert.equal(s.post(reserva(s.token, { quarto: i + 1, pagamento: p })).ok, true, p));
+});
+
+test("sair encerra a sessão no servidor, para os dois perfis", () => {
+  const s = servidor();
+  for (const [u, p] of [["dono", "certa"], ["cam", "outra"]]) {
+    const token = s.login(u, p).token;
+    assert.equal(s.post({ acao: "sair", token }).ok, true);
+    assert.equal(s.post({ acao: "listar", token }).erro, "sessao");
+  }
+});
+
+test("a trava só vale para gravar; ler e entrar não entram na fila de quem grava", () => {
+  const s = servidor();
+  s.trava.ocupada = true; // outra gravação segurando a trava
+  assert.equal(s.post({ acao: "listar", token: s.token }).ok, true);
+  assert.match(s.post(reserva(s.token)).erro, /ocupada/);
+  assert.equal(s.linhas.length, 1);
+});
+
+test("a espera da senha errada acontece fora da trava", () => {
+  const s = servidor();
+  s.login("dono", "errada");
+  assert.deepEqual(s.trava.dormiuTravado, [false]);
+});
+
+test("a ação checkout, sem uso, não existe mais", () => {
+  const s = servidor();
+  s.post(reserva(s.token));
+  assert.equal(s.post({ acao: "checkout", token: s.token, quarto: 3, checkIn: "2030-01-10", checkOut: "2031-01-01" }).ok, false);
 });
