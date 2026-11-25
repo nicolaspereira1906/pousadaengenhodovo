@@ -475,7 +475,6 @@ def sitemap():
 
 
 def gerar_html(noticias):
-    hero_video = (ASSETS / "video" / "hero.mp4").exists()
     trocas = {
         "NOTAS": html_notas(),
         "FAQ": html_faq(),
@@ -487,7 +486,6 @@ def gerar_html(noticias):
         "ROMEIRO": (ASSETS / "romeiro.svg").read_text(encoding="utf-8"),
         "MAPA_ILUSTRADO": (ASSETS / "mapa.svg").read_text(encoding="utf-8"),
         "HERO_FOTOS": html_hero(),
-        "HERO_VIDEO": '<video src="assets/video/hero.mp4" autoplay muted loop playsinline aria-hidden="true"></video>' if hero_video else "",
         "GALERIA": html_galeria(),
         "REGIAO": html_regiao(),
         "VIDEOS": html_videos(),
