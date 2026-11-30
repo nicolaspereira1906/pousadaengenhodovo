@@ -224,20 +224,31 @@ lb.addEventListener("touchend", (ev) => {
 });
 
 // ---------- vídeos: YouTube e Instagram só carregam quando a pessoa clica ----------
-for (const b of $$(".yt, .ig")) {
+const criarPlayer = (src, titulo) => {
+  const f = document.createElement("iframe");
+  f.src = src;
+  f.title = titulo;
+  f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+  f.allowFullscreen = true;
+  return f;
+};
+for (const b of $$(".yt")) {
   b.addEventListener("click", () => {
-    const f = document.createElement("iframe");
-    const reel = b.closest(".reel");
-    f.src = reel ? `https://www.instagram.com/reel/${b.dataset.id}/embed/`
-      : `https://www.youtube-nocookie.com/embed/${b.dataset.id}?autoplay=1&rel=0`;
-    if (reel) { reel.classList.add("tocando"); f.scrolling = "no"; }
-    f.title = b.getAttribute("aria-label");
-    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-    f.allowFullscreen = true;
+    const f = criarPlayer(`https://www.youtube-nocookie.com/embed/${b.dataset.id}?autoplay=1&rel=0`, b.getAttribute("aria-label"));
     b.replaceWith(f);
     f.focus();
   });
 }
+const janela = $("#reel-janela");
+for (const b of $$(".ig")) {
+  b.addEventListener("click", () => {
+    janela.append(criarPlayer(`https://www.instagram.com/reel/${b.dataset.id}/embed/`, b.getAttribute("aria-label")));
+    janela.showModal();
+  });
+}
+$(".reel-fechar").addEventListener("click", () => janela.close());
+janela.addEventListener("click", (ev) => { if (ev.target === janela) janela.close(); }); // toque fora do vídeo
+janela.addEventListener("close", () => $("iframe", janela)?.remove()); // remover o player para o som
 
 // ---------- tempo (Open-Meteo, grátis e sem chave) ----------
 const TEMPO = [[0, "Sol"], [2, "Sol e nuvens"], [3, "Nublado"], [48, "Neblina"], [67, "Chuva"], [77, "Neve"], [82, "Pancadas"], [99, "Trovoadas"]];

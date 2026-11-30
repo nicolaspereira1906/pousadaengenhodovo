@@ -117,14 +117,21 @@
     </form>
   </section>
 
-  <section id="video" class="secao reels" aria-labelledby="video-titulo">
-    <div class="titulo-secao reveal">
+  <section id="video" class="reels" aria-labelledby="video-titulo">
+    <div class="reels-topo reveal">
       <h2 id="video-titulo">Conheça a pousada em vídeo</h2>
       <p>Dois vídeos gravados na pousada, com a @nicolemessiaz.</p>
-      <a class="btn" href="#reservar">Ver datas</a>
+    </div>
+    <div class="reels-cartoes">
+{{REELS}}
+    </div>
+    <div class="reels-acoes reveal">
+      <a class="btn btn-claro" href="#reservar">Ver datas</a>
       <a class="reels-perfil" href="https://www.instagram.com/pousadaengenhodo.vo/" target="_blank" rel="noopener">Ver mais no Instagram</a>
     </div>
-{{REELS}}
+    <dialog class="reel-janela" id="reel-janela" aria-label="Vídeo do Instagram">
+      <button type="button" class="reel-fechar" aria-label="Fechar o vídeo">×</button>
+    </dialog>
   </section>
 
   <section id="pousada" class="secao">
@@ -133,16 +140,8 @@
         <h2>A pousada</h2>
         <p>Fica na entrada de Camanducaia, de frente para o portal da cidade, perto do comércio e na saída para Monte Verde. Para quem viaja pela Fernão Dias, é uma parada fácil.</p>
       </div>
-      <ul class="destaques reveal">
-        <li>Suítes com banheiro privativo e quartos sem suíte, com banheiro compartilhado</li>
-        <li>Quartos para casal, família e grupos</li>
-        <li>Café da manhã incluído nas suítes; nos quartos com banheiro compartilhado, R$ 20 por pessoa</li>
-        <li>Chuveiro com aquecimento solar</li>
-        <li>TV e ventilador em todos os quartos</li>
-        <li>Wi-Fi grátis</li>
-        <li>Copa com geladeira, micro-ondas e bebedouro</li>
-        <li>Pátio na frente com vagas livres para carro</li>
-        <li>Você recebe a chave e entra e sai quando quiser</li>
+      <ul class="comodidades">
+{{COMODIDADES}}
       </ul>
     </div>
     <div class="filtros" role="group" aria-label="Filtrar fotos">

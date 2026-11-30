@@ -149,6 +149,30 @@ VIDEOS = [
     ("24_D0Bt7crE", "Camanducaia, um destino na Serra da Mantiqueira", "De fora em Juiz de Fora"),
 ]
 
+# "A pousada": (ícone, título, texto). Os ícones são traços simples de 24x24.
+COMODIDADES = [
+    ("cama", "Suíte ou quarto econômico", "Suítes com banheiro privativo e quartos com banheiro compartilhado."),
+    ("cafe", "Café da manhã", "Incluído nas suítes. Nos quartos com banheiro compartilhado, R$ 20 por pessoa."),
+    ("gente", "Casal, família e grupos", "Quartos para vir a dois, com a família ou com a turma."),
+    ("sol", "Chuveiro solar", "Com aquecimento solar."),
+    ("tv", "TV e ventilador", "Em todos os quartos."),
+    ("wifi", "Wi-Fi grátis", "Sem custo extra."),
+    ("copa", "Copa de apoio", "Geladeira, micro-ondas e bebedouro."),
+    ("carro", "Vagas para carro", "Pátio na frente, com vagas livres."),
+    ("chave", "Você fica com a chave", "Entra e sai quando quiser."),
+]
+ICONES = {
+    "cama": '<path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>',
+    "gente": '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.5M18 15a6 6 0 0 1 3 5"/>',
+    "cafe": '<path d="M5 10h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
+    "sol": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>',
+    "tv": '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="m8 3 4 4 4-4M9 22h6"/>',
+    "wifi": '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a4 4 0 0 1 5.4 0"/><circle cx="12" cy="20" r=".6"/>',
+    "copa": '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10h12M9 6v2M9 13v3"/>',
+    "carro": '<path d="M5 17H3v-5l2.5-5h13L21 12v5h-2M3 12h18M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+    "chave": '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M13.5 9.5 16 12"/>',
+}
+
 # Reels da pousada (colaboração com @nicolemessiaz, autorizados): (id, capa, título). O primeiro é o destaque.
 # As capas são o primeiro quadro de cada vídeo.
 REELS = [
@@ -358,12 +382,19 @@ def html_videos():
         for vid, t, canal in VIDEOS)
 
 
+def html_comodidades():
+    return "\n".join(
+        f'<li class="reveal"><svg viewBox="0 0 24 24" aria-hidden="true">{ICONES[icone]}</svg>'
+        f'<div><h3>{e(titulo)}</h3><p>{e(texto)}</p></div></li>'
+        for icone, titulo, texto in COMODIDADES)
+
+
 def html_reels():
     return "\n".join(
         f'<div class="reel reveal"><button type="button" class="ig" data-id="{rid}" aria-label="Assistir: {e(t)}">'
-        f'<img src="{capa}" alt="" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></button>'
-        f'<p><strong>{e(t)}</strong><small>com @nicolemessiaz · '
-        f'<a href="https://www.instagram.com/reel/{rid}/" target="_blank" rel="noopener">Abrir no Instagram</a></small></p></div>'
+        f'<img src="{capa}" alt="" width="540" height="960" loading="lazy" decoding="async">'
+        f'<span class="play" aria-hidden="true"></span><span class="reel-titulo">{e(t)}</span></button>'
+        f'<a href="https://www.instagram.com/reel/{rid}/" target="_blank" rel="noopener">Abrir no Instagram</a></div>'
         for rid, capa, t in REELS)
 
 
@@ -506,6 +537,7 @@ def gerar_html(noticias):
         "REGIAO": html_regiao(),
         "VIDEOS": html_videos(),
         "REELS": html_reels(),
+        "COMODIDADES": html_comodidades(),
         "NOTICIAS": html_noticias(noticias),
         "WHATSAPP": WHATSAPP,
         "TELEFONE": TELEFONE,
