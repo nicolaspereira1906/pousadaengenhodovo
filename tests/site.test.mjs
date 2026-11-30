@@ -35,3 +35,13 @@ test("o telefone é o mesmo em todo o site", () => {
   assert.doesNotMatch(app, /\d{12,13}/, "app.js lê o número do link da página");
   assert.doesNotMatch(ler("template.html"), /98877/, "template usa os marcadores do build.py");
 });
+
+test("reels: nada do Instagram carrega antes do clique, e há saída para o app do Instagram", () => {
+  assert.doesNotMatch(html, /instagram\.com\/embed\.js|<iframe[^>]+instagram\.com|cdninstagram/);
+  for (const id of ["DRCl1c9ANzF", "DU5fy80CC2A"]) {
+    assert.ok(html.includes(`class="ig" data-id="${id}"`), `capa do reel ${id}`);
+    assert.ok(html.includes(`href="https://www.instagram.com/reel/${id}/"`), `link do reel ${id}`);
+  }
+  assert.ok(app.includes("https://www.instagram.com/reel/${b.dataset.id}/embed/"));
+  assert.match(ler("politica-de-privacidade.html"), /YouTube e do Instagram só carregam quando você clica/);
+});

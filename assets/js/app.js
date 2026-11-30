@@ -223,15 +223,19 @@ lb.addEventListener("touchend", (ev) => {
   if (Math.abs(dx) > 50) mostrarFoto(atual + (dx < 0 ? 1 : -1));
 });
 
-// ---------- vídeos: só carrega o YouTube quando a pessoa clica ----------
-for (const b of $$(".yt")) {
+// ---------- vídeos: YouTube e Instagram só carregam quando a pessoa clica ----------
+for (const b of $$(".yt, .ig")) {
   b.addEventListener("click", () => {
     const f = document.createElement("iframe");
-    f.src = `https://www.youtube-nocookie.com/embed/${b.dataset.id}?autoplay=1&rel=0`;
+    const reel = b.closest(".reel");
+    f.src = reel ? `https://www.instagram.com/reel/${b.dataset.id}/embed/`
+      : `https://www.youtube-nocookie.com/embed/${b.dataset.id}?autoplay=1&rel=0`;
+    if (reel) { reel.classList.add("tocando"); f.scrolling = "no"; }
     f.title = b.getAttribute("aria-label");
     f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     f.allowFullscreen = true;
     b.replaceWith(f);
+    f.focus();
   });
 }
 

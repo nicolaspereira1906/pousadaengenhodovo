@@ -149,6 +149,13 @@ VIDEOS = [
     ("24_D0Bt7crE", "Camanducaia, um destino na Serra da Mantiqueira", "De fora em Juiz de Fora"),
 ]
 
+# Reels da pousada (colaboração com @nicolemessiaz, autorizados): (id, capa, título). O primeiro é o destaque.
+# As capas são o primeiro quadro de cada vídeo.
+REELS = [
+    ("DRCl1c9ANzF", "assets/instagram/DRCl1c9ANzF.webp", "Bem-vindo à pousada"),
+    ("DU5fy80CC2A", "assets/instagram/DU5fy80CC2A.webp", "Um lugar com história e acolhimento"),
+]
+
 # Notícias: só o que interessa ao turista (o feed traz política e crime também)
 FEEDS = ['"Monte Verde" Camanducaia', '"Monte Verde" MG turismo', "Camanducaia"]
 BLOQUEIO = re.compile(
@@ -351,6 +358,15 @@ def html_videos():
         for vid, t, canal in VIDEOS)
 
 
+def html_reels():
+    return "\n".join(
+        f'<div class="reel reveal"><button type="button" class="ig" data-id="{rid}" aria-label="Assistir: {e(t)}">'
+        f'<img src="{capa}" alt="" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></button>'
+        f'<p><strong>{e(t)}</strong><small>com @nicolemessiaz · '
+        f'<a href="https://www.instagram.com/reel/{rid}/" target="_blank" rel="noopener">Abrir no Instagram</a></small></p></div>'
+        for rid, capa, t in REELS)
+
+
 MESES = "jan fev mar abr mai jun jul ago set out nov dez".split()
 
 
@@ -489,6 +505,7 @@ def gerar_html(noticias):
         "GALERIA": html_galeria(),
         "REGIAO": html_regiao(),
         "VIDEOS": html_videos(),
+        "REELS": html_reels(),
         "NOTICIAS": html_noticias(noticias),
         "WHATSAPP": WHATSAPP,
         "TELEFONE": TELEFONE,
