@@ -339,6 +339,13 @@ def tamanho(caminho, padrao=(800, 533)):
         return padrao
 
 
+def nomear(legenda):
+    """alt e title das fotos: a legenda mais o nome e a cidade, que é o que o Google Imagens lê."""
+    cidade = "" if "Camanducaia" in legenda else ", Camanducaia (MG)"
+    texto = e(f"{legenda} – Pousada Engenho do Vô{cidade}")
+    return f'alt="{texto}" title="{texto}"'
+
+
 def html_galeria():
     partes = []
     for i, (_, nome, legenda, cat) in enumerate(FOTOS):
@@ -346,7 +353,7 @@ def html_galeria():
         partes.append(
             f'<figure class="foto" data-cat="{e(cat)}"><button type="button" data-i="{i}" '
             f'data-full="assets/fotos/{nome}-1600.webp" aria-label="Ampliar: {e(legenda)}">'
-            f'<img src="assets/fotos/{nome}-800.webp" alt="{e(legenda)}" loading="lazy" decoding="async" width="{w}" height="{h}">'
+            f'<img src="assets/fotos/{nome}-800.webp" {nomear(legenda)} loading="lazy" decoding="async" width="{w}" height="{h}">'
             f'</button><figcaption>{e(legenda)}</figcaption></figure>')
     return "\n".join(partes)
 
@@ -368,7 +375,7 @@ def html_hero():
 def html_regiao():
     return "\n".join(
         f'<article class="lugar reveal"><button type="button" data-full="assets/regiao/{nome}.webp" aria-label="Ampliar: {e(titulo)}">'
-        f'<img src="assets/regiao/{nome}-p.webp" alt="{e(titulo)}" loading="lazy" decoding="async" width="600" height="400"></button>'
+        f'<img src="assets/regiao/{nome}-p.webp" alt="{e(titulo)}, região de Camanducaia (MG)" title="{e(titulo)}, região de Camanducaia (MG)" loading="lazy" decoding="async" width="600" height="400"></button>'
         f'<div><h3>{e(titulo)}</h3><p>{e(texto)}</p>'
         f'<small>Foto: <a href="{e(pag)}" target="_blank" rel="noopener">{e(cred)}</a>, {e(lic)}</small></div></article>'
         for _, nome, titulo, texto, cred, lic, pag in REGIAO)
@@ -392,7 +399,7 @@ def html_comodidades():
 def html_reels():
     return "\n".join(
         f'<div class="reel reveal"><button type="button" class="ig" data-id="{rid}" aria-label="Assistir: {e(t)}">'
-        f'<img src="{capa}" alt="" width="540" height="960" loading="lazy" decoding="async">'
+        f'<img src="{capa}" {nomear(t)} width="540" height="960" loading="lazy" decoding="async">'
         f'<span class="play" aria-hidden="true"></span><span class="reel-titulo">{e(t)}</span></button>'
         f'<a href="https://www.instagram.com/reel/{rid}/" target="_blank" rel="noopener">Abrir no Instagram</a></div>'
         for rid, capa, t in REELS)
@@ -464,7 +471,7 @@ def html_resumo_notas():
 def html_antigas():
     return "\n".join(
         f'<figure class="foto antiga"><button type="button" data-full="assets/antigas/{nome}.webp" aria-label="Ampliar: {e(legenda)}">'
-        f'<img src="assets/antigas/{nome}-p.webp" alt="{e(legenda)}" loading="lazy" decoding="async" width="560" height="560">'
+        f'<img src="assets/antigas/{nome}-p.webp" {nomear(legenda)} loading="lazy" decoding="async" width="560" height="560">'
         f'</button><figcaption>{e(legenda)}</figcaption></figure>'
         for _, nome, legenda, _ in ANTIGAS)
 
@@ -472,7 +479,7 @@ def html_antigas():
 def html_turmas():
     return "\n".join(
         f'<figure class="turma reveal"><button type="button" data-full="assets/turmas/{nome}.webp" aria-label="Ampliar: {e(legenda)}">'
-        f'<img src="assets/turmas/{nome}-p.webp" alt="{e(legenda)}" loading="lazy" decoding="async" width="480" height="600">'
+        f'<img src="assets/turmas/{nome}-p.webp" {nomear(legenda)} loading="lazy" decoding="async" width="480" height="600">'
         f'</button><figcaption>{e(legenda)}</figcaption></figure>'
         for _, nome, legenda in TURMAS)
 
@@ -510,8 +517,9 @@ def jsonld():
 
 
 def sitemap():
-    imagens = "".join(f"<image:image><image:loc>{SITE}/assets/fotos/{n}-1600.webp</image:loc></image:image>"
-                      for _, n, *_ in FOTOS)
+    caminhos = ([f"fotos/{n}-1600" for _, n, *_ in FOTOS] + [f"turmas/{n}" for _, n, _ in TURMAS]
+                + [f"antigas/{n}" for _, n, *_ in ANTIGAS])
+    imagens = "".join(f"<image:image><image:loc>{SITE}/assets/{c}.webp</image:loc></image:image>" for c in caminhos)
     hoje = f"{datetime.now():%Y-%m-%d}"
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
