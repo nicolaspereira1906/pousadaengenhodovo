@@ -156,6 +156,23 @@ function atualizar() {
   barraBtn.href = pronto ? btnAlugar.href : "#reservar";
   barraBtn.target = pronto ? "_blank" : "";
   barraBtn.classList.toggle("pronto", pronto);
+  marcarPassos(pronto);
+}
+
+// ---------- passos da reserva (Steps) ----------
+function marcarPassos(pronto) {
+  let ol = $(".passos");
+  if (!ol) {
+    ol = document.createElement("ol");
+    ol.className = "passos";
+    ol.innerHTML = "<li>Datas</li><li>Hóspedes</li><li>WhatsApp</li>";
+    $("#dica").before(ol);
+  }
+  [...ol.children].forEach((li, i) => {
+    const feito = pronto && i < 2, agora = i === (pronto ? 2 : 0);
+    li.className = feito ? "feito" : agora ? "agora" : "";
+    li.toggleAttribute("aria-current", agora);
+  });
 }
 
 btnAlugar.addEventListener("click", (ev) => {
@@ -355,3 +372,29 @@ const carregarTopo = () => {
 };
 if (document.readyState === "complete") carregarTopo();
 else addEventListener("load", carregarTopo);
+
+// ---------- menu acompanha a seção na tela (Anchor) ----------
+const elos = $$(".topo nav a");
+const secoes = new IntersectionObserver((itens) => {
+  for (const i of itens) {
+    if (!i.isIntersecting) continue;
+    for (const a of elos) a.classList.toggle("ativo", a.hash === `#${i.target.id}`);
+  }
+}, { rootMargin: "-40% 0px -55% 0px" });
+for (const s of $$("section[id]")) secoes.observe(s);
+
+// ---------- botão flutuante de voltar ao topo, com o quanto já foi lido (FloatButton) ----------
+const subir = document.createElement("button");
+subir.type = "button";
+subir.className = "flutuante";
+subir.setAttribute("aria-label", "Voltar ao topo");
+subir.innerHTML = '<span aria-hidden="true">↑</span>';
+subir.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+document.body.append(subir);
+const medir = () => {
+  const total = document.documentElement.scrollHeight - innerHeight;
+  subir.style.setProperty("--lido", `${total > 0 ? Math.round((scrollY / total) * 100) : 0}%`);
+  subir.classList.toggle("visivel", scrollY > innerHeight);
+};
+addEventListener("scroll", medir, { passive: true });
+medir();
